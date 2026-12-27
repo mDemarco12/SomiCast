@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Build SomiCast", "type": "process", "command": "./scripts/build", "group": {"kind": "build", "isDefault": true}, "problemMatcher": [] },
+    { "label": "Run SomiCast", "type": "process", "command": "./scripts/run", "problemMatcher": [] },
+    { "label": "Test SomiCast", "type": "process", "command": "./scripts/test", "group": "test", "problemMatcher": [] },
+    { "label": "Release disk image", "type": "process", "command": "./scripts/dmg", "problemMatcher": [] }
+  ]
+}

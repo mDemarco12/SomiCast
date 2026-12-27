@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+configuration=${1:-debug}
+scripts/swift build -c "$configuration"
+app="$PWD/SomiCast.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Info.plist "$app/Contents/"
+cp Assets/SomiCast.icns "$app/Contents/Resources/"
+cp ".build/$configuration/SomiCast" "$app/Contents/MacOS/"
+codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$app"
+codesign --verify --strict "$app"
+touch "$app"
+echo "$app"

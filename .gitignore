@@ -1,0 +1,12 @@
+.build/
+.swiftpm/
+DerivedData/
+dist/
+/SomiCast.app/
+.DS_Store
+xcuserdata/
+target/
+*.dSYM/
+*.p12
+*.cer
+.env

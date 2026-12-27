@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+scripts/build release
+mkdir -p .build/volume dist
+ditto SomiCast.app .build/volume/SomiCast.app
+hdiutil create -volname SomiCast -srcfolder .build/volume -format UDZO -ov dist/SomiCast.dmg
+hdiutil verify dist/SomiCast.dmg
