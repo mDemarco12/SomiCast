@@ -6,7 +6,7 @@ A native menu bar app for macOS 14 or later. Share a window, display, or rectang
 
 1. Double-click **SomiCast.app** in Finder, then click the AirPlay-style icon in your Mac’s menu bar.
 2. Click **Load sources** and grant screen recording access when prompted. Reopen SomiCast if macOS asks.
-3. Choose **Local preview** or a connected display under **Destination**. Pick a source and click **Start sharing**. To share a region, select **Regions**, choose a display, and drag over its thumbnail.
+3. Choose **Local preview** or a connected display under **Destination**. Pick a source and click **Start sharing**. To include sound, turn on **Share audio** before starting. To share a region, choose a display under **Regions** and drag over its thumbnail.
 4. Reopen the menu to **Pause**, **Resume**, **Switch source**, or **Stop**. Stop sharing before changing destinations.
 
 ## Connect a TV
@@ -26,7 +26,10 @@ In **System Settings → Privacy & Security**, allow SomiCast under **Screen Rec
 Move the tab into its own browser window and select that window. SomiCast shares everything visible in the selected window. Display and region sharing can also include other windows and notifications.
 
 **Does SomiCast share sound?**  
-SomiCast shares video only. macOS may route system audio to the TV separately. Check **System Settings → Sound → Output** to choose where sound plays.
+Yes. Turn on **Share audio** and choose the TV under **Audio output** for external sharing. If the TV is missing, check **Sound Settings…** to see whether macOS offers it as a sound output, then reopen SomiCast. You can turn off shared audio while presenting. Pause the session to enable audio or change its output, then resume.
+
+**What audio will others hear?**  
+Window sharing includes audio from its entire app, including other windows and tabs. Display and region sharing can include other apps and system sounds. The original audio continues playing through its macOS output. If that output is also the TV, you may hear both copies. Use separate outputs where macOS and the receiver support it.
 
 **Why is my TV black after I click Stop?**  
 SomiCast leaves a black cover to hide the extended desktop. Disconnect the TV through **Control Center → Screen Mirroring** before removing the cover or quitting. The desktop can be visible before sharing starts, during system transitions, or if the app quits unexpectedly.

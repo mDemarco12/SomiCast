@@ -34,6 +34,8 @@ enum SharingError: String, LocalizedError {
     case destination = "Select an active extended display. Mirrored and primary displays cannot be destinations."
     case source = "Source unavailable. Restore the window or select another source."
     case render = "The video renderer failed. Stop and try again."
+    case audio = "The audio renderer failed."
+    case audioDevice = "Choose an available audio output or turn off Share audio."
     case permission = "Allow Screen Recording in System Settings → Privacy & Security. Reopen SomiCast if required."
     var errorDescription: String? { rawValue }
 }
@@ -44,6 +46,9 @@ final class ExtendedDisplayOutput: NSObject, PresentationOutput, NSWindowDelegat
     private let window: NSWindow
     private let surface = NSView()
     private var layer: AVSampleBufferDisplayLayer?
+    private var audioEnabled = false
+    private var audioDevice: String?
+    private var audio: SynchronizedAudio?
     var onClose: (() -> Void)?
 
     init(target: UInt32?) throws {
@@ -86,7 +91,18 @@ final class ExtendedDisplayOutput: NSObject, PresentationOutput, NSWindowDelegat
 
     func windowWillClose(_ notification: Notification) { let callback = onClose; onClose = nil; callback?() }
 
+    func configureAudio(enabled: Bool, device: String?) {
+        audioEnabled = enabled
+        audioDevice = device
+    }
+
+    func play(_ buffer: CMSampleBuffer) throws -> Bool {
+        try audio?.enqueue(buffer) ?? false
+    }
+
     func blank() {
+        audio?.stop()
+        audio = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.removeFromSuperlayer()
@@ -103,11 +119,15 @@ final class ExtendedDisplayOutput: NSObject, PresentationOutput, NSWindowDelegat
             video.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
             video.videoGravity = .resizeAspect
             surface.layer?.addSublayer(video)
+            if audioEnabled {
+                audio = SynchronizedAudio(device: audioDevice, video: video.sampleBufferRenderer)
+            }
             layer = video
         }
         guard let renderer = layer?.sampleBufferRenderer, renderer.status != .failed else { throw SharingError.render }
         guard renderer.isReadyForMoreMediaData else { return false }
         renderer.enqueue(buffer)
+        audio?.start(at: buffer.presentationTimeStamp)
         return true
     }
 
@@ -121,9 +141,10 @@ final class ExtendedDisplayOutput: NSObject, PresentationOutput, NSWindowDelegat
 
 // Only the newest queued sample is retained while the main thread is busy.
 final class CaptureSink: NSObject, SCStreamOutput, SCStreamDelegate {
-    enum Event { case frame(CMSampleBuffer), unavailable(String) }
+    enum Event { case frame(CMSampleBuffer), audio([CMSampleBuffer]), unavailable(String) }
     private let lock = NSLock()
     private var pending: Event?
+    private var pendingAudio: [CMSampleBuffer] = []
     private var finished = false
     private var dropped = 0
     private let deliver: @MainActor (Event, Int) -> Void
@@ -135,6 +156,10 @@ final class CaptureSink: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio {
+            if sample.isValid, sample.numSamples > 0 { sendAudio(sample) }
+            return
+        }
         guard type == .screen, sample.isValid,
               let info = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]])?.first,
@@ -147,6 +172,25 @@ final class CaptureSink: NSObject, SCStreamOutput, SCStreamDelegate {
             guard sample.imageBuffer != nil else { send(.unavailable("No image available.")); return }
             send(.frame(sample))
         default: send(.unavailable(SharingError.source.rawValue))
+        }
+    }
+
+    private func sendAudio(_ sample: CMSampleBuffer) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !finished else { return }
+        let schedule = pendingAudio.isEmpty
+        if pendingAudio.count == 8 { pendingAudio.removeFirst() }
+        pendingAudio.append(sample)
+        if schedule {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.lock.lock()
+                let samples = self.finished ? [] : self.pendingAudio
+                self.pendingAudio.removeAll(keepingCapacity: true)
+                self.lock.unlock()
+                if !samples.isEmpty { self.deliver(.audio(samples), 0) }
+            }
         }
     }
 

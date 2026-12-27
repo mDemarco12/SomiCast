@@ -31,3 +31,7 @@ ExtendedDisplayOutput places an opaque borderless NSWindow over the chosen scree
 Quality presets bound capture dimensions at 1280×720, 1920×1080 or 3840×2160. Fast mode requests up to 60 fps at 720p. The optional 60 fps setting also applies to other presets. Local overload across three reporting intervals lowers the capture cap. Restarting or resuming resets it. Frame counts represent samples accepted locally, not TV refreshes or AirPlay delivery. There is no app-managed bitrate, encoding, recording, persistent frame cache or custom transport.
 
 A future transport should implement PresentationOutput and move destination-specific lifecycle operations out of Session. Keep authenticated receiver pairing separate from OS display selection. Never infer trust from the display name or reconnect to a different screen automatically.
+
+## Audio sharing
+
+Audio starts off for each session. When enabled, the same ScreenCaptureKit stream provides 48 kHz stereo audio and video. The capture excludes SomiCast’s own playback. An AVFoundation synchronizer plays both streams against a shared clock with a short buffer for audio. Pause, stop, and source changes mute and clear captured audio. The renderer uses the explicitly selected Core Audio output for external presentations. A receiver must appear to macOS as an audio output. AirPlay video and audio transport latency still depend on macOS and the receiver.

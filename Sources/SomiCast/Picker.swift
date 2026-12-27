@@ -86,6 +86,11 @@ struct PickerPanel: View {
             if !session.stats.isEmpty {
                 Text("Local renderer · " + session.stats).font(.caption).foregroundStyle(.secondary)
             }
+            if session.running && session.shareAudio {
+                Button(action: session.turnOffAudio) {
+                    Label("Turn off shared audio", systemImage: "speaker.slash")
+                }
+            }
         }
     }
 
@@ -153,12 +158,46 @@ struct PickerPanel: View {
                 if options.isEmpty { Text("No eligible sources in this category.") }
             }.frame(maxHeight: .infinity)
         }
+        if !session.running { audioOptions }
         HStack {
-            Label("Video only", systemImage: "speaker.slash").foregroundStyle(.secondary)
+            if session.running {
+                Label(session.shareAudio ? "Sharing audio" : "Video only",
+                      systemImage: session.shareAudio ? "speaker.wave.2" : "speaker.slash")
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
             Button(session.running || session.state == .paused ? "Switch source" : "Start sharing") {
                 if let chosen { session.start(chosen); if session.running { hide() } }
-            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(chosen == nil)
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(chosen == nil || !session.audioReady)
+        }
+    }
+
+    private var audioOptions: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Toggle("Share audio", isOn: $session.shareAudio)
+                .onChange(of: session.shareAudio) {
+                    if session.shareAudio { session.refreshAudioOutputs() }
+                }
+            if session.shareAudio {
+                HStack {
+                    Picker("Audio output", selection: $session.audioDevice) {
+                        Text(session.target == nil ? "Mac default output" : "Choose audio output").tag(nil as String?)
+                        if let id = session.audioDevice, !session.audioOutputs.contains(where: { $0.id == id }) {
+                            Text("Output unavailable").tag(Optional(id))
+                        }
+                        ForEach(session.audioOutputs) { device in
+                            Text(device.name).tag(Optional(device.id))
+                        }
+                    }
+                    Button("Sound Settings…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+                Text("Window sharing includes sound from the whole app. Display and region sharing include system audio.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

@@ -43,7 +43,7 @@ final class SomiCastApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             print("Capture access already granted: \(CGPreflightScreenCaptureAccess())")
             do {
                 try Smoke.checkPreview()
-                print("Synthetic frame enqueued before and after blanking. Preview dismissed.")
+                print("Synthetic video and silent audio enqueued. Blanking cleared playback.")
             } catch { fatalError(error.localizedDescription) }
             NSApp.terminate(nil)
             return

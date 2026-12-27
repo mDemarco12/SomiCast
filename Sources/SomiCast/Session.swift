@@ -12,7 +12,7 @@ struct Source: Identifiable {
         return nil
     }
 
-    func configuration(width: Int, fps: Int32, cursor: Bool) -> SCStreamConfiguration {
+    func configuration(width: Int, fps: Int32, cursor: Bool, audio: Bool = false) -> SCStreamConfiguration {
         let config = SCStreamConfiguration()
         let bounds = region?.size ?? size
         let scale = min(CGFloat(width) / max(1, bounds.width), CGFloat(width) * 9 / 16 / max(1, bounds.height))
@@ -21,7 +21,10 @@ struct Source: Identifiable {
         if let region { config.sourceRect = region }
         config.minimumFrameInterval = CMTime(value: 1, timescale: fps)
         config.showsCursor = cursor
-        config.capturesAudio = false
+        config.capturesAudio = audio
+        config.excludesCurrentProcessAudio = true
+        config.sampleRate = 48_000
+        config.channelCount = 2
         config.queueDepth = 3
         config.preservesAspectRatio = true
         config.ignoreShadowsSingleWindow = true
@@ -38,7 +41,16 @@ final class Session: ObservableObject {
     @Published var sources: [Source] = []
     @Published private(set) var destinations = Displays.all.filter(\.eligible)
     @Published var selected: SourceID?
-    @Published var target: UInt32?
+    @Published var target: UInt32? {
+        didSet {
+            guard oldValue != target else { return }
+            shareAudio = false
+            audioDevice = nil
+        }
+    }
+    @Published var shareAudio = false
+    @Published var audioDevice: String?
+    @Published private(set) var audioOutputs = AudioOutput.available
     @Published var quality = Quality(rawValue: UserDefaults.standard.string(forKey: "quality") ?? "") ?? .balanced {
         didSet { UserDefaults.standard.set(quality.rawValue, forKey: "quality") }
     }
@@ -77,6 +89,9 @@ final class Session: ObservableObject {
     var chosen: Source? { sources.first { $0.id == selected } }
     var running: Bool { state == .live || state == .starting }
     var hasOutput: Bool { output != nil }
+    var audioReady: Bool {
+        !shareAudio || (audioDevice == nil && target == nil) || audioOutputs.contains { $0.id == audioDevice }
+    }
 
     func refresh(request: Bool = false) async {
         guard CGPreflightScreenCaptureAccess() || (request && CGRequestScreenCaptureAccess()) else {
@@ -123,6 +138,11 @@ final class Session: ObservableObject {
         guard source.id.safe(for: target), target == nil || Displays.screen(target!) != nil else {
             message = SharingError.destination.rawValue; return
         }
+        refreshAudioOutputs()
+        guard audioReady else {
+            message = SharingError.audioDevice.rawValue
+            return
+        }
         invalidate()
         do {
             if output == nil {
@@ -136,6 +156,9 @@ final class Session: ObservableObject {
             state = .starting
             statusChanged?()
             let token = gate.begin()
+            let audioEnabled = shareAudio
+            let device = audioDevice
+            output?.configureAudio(enabled: audioEnabled, device: device)
             let receiver = CaptureSink { [weak self] event, skipped in
                 self?.receive(event, skipped: skipped, token: token)
             }
@@ -143,6 +166,9 @@ final class Session: ObservableObject {
             let config = configuration(source)
             let capture = SCStream(filter: source.filter, configuration: config, delegate: receiver)
             try capture.addStreamOutput(receiver, type: .screen, sampleHandlerQueue: DispatchQueue(label: "SomiCast.frames", qos: .userInteractive))
+            if audioEnabled {
+                try capture.addStreamOutput(receiver, type: .audio, sampleHandlerQueue: DispatchQueue(label: "SomiCast.audio"))
+            }
             sink = receiver
             stream = capture
             let stopping = stopTask
@@ -157,6 +183,11 @@ final class Session: ObservableObject {
                     while !Task.isCancelled {
                         try await Task.sleep(for: .milliseconds(500))
                         guard let self, self.gate.accepts(token) else { return }
+                        if audioEnabled, let device, !AudioOutput.available.contains(where: { $0.id == device }) {
+                            self.pause(SharingError.audioDevice.rawValue)
+                            self.refreshAudioOutputs()
+                            return
+                        }
                         if case .window(let id, let pid) = source.id {
                             let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]]
                             guard let entry = list?.first, entry[kCGWindowOwnerPID as String] as? Int32 == pid,
@@ -176,13 +207,18 @@ final class Session: ObservableObject {
     }
 
     private func configuration(_ source: Source) -> SCStreamConfiguration {
-        source.configuration(width: currentWidth, fps: fps60 ? 60 : quality.fps, cursor: cursor)
+        source.configuration(width: currentWidth, fps: fps60 ? 60 : quality.fps, cursor: cursor, audio: shareAudio)
     }
 
     private func receive(_ event: CaptureSink.Event, skipped: Int, token: Int) {
         guard gate.accepts(token) else { return }
         switch event {
         case .unavailable(let reason): pause(reason)
+        case .audio(let samples):
+            guard state == .live else { return }
+            do {
+                for sample in samples { _ = try output?.play(sample) }
+            } catch { pause("Audio playback failed. \(error.localizedDescription)") }
         case .frame(let sample):
             do {
                 dropped += skipped
@@ -243,6 +279,7 @@ final class Session: ObservableObject {
         invalidate()
         active = nil
         activeTitle = ""
+        shareAudio = false
         if output?.target != nil {
             state = .covered
             message = "Disconnect AirPlay before dismissing the cover to keep the desktop private."
@@ -254,6 +291,7 @@ final class Session: ObservableObject {
         invalidate()
         active = nil
         activeTitle = ""
+        shareAudio = false
         let old = output
         output = nil
         if old?.onClose != nil { old?.dismiss() }
@@ -262,8 +300,18 @@ final class Session: ObservableObject {
         statusChanged?()
     }
 
+    func turnOffAudio() {
+        shareAudio = false
+        if running, let active { start(active) }
+    }
+
+    func refreshAudioOutputs() {
+        audioOutputs = AudioOutput.available
+    }
+
     func refreshDestinations() {
         destinations = Displays.all.filter(\.eligible)
+        refreshAudioOutputs()
     }
 
     func displaysChanged() {
