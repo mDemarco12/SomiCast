@@ -1,41 +1,18 @@
 # SomiCast
 
-A native menu bar app for macOS 14 or later. Share a window, display, or rectangular region in a local preview or on an extended display.
+A native macOS 14+ menu bar utility for presenting a window, display or rectangular region in a local preview or on an extended display. Video only. The app uses system frameworks and has no third-party dependencies.
 
-## Quick start
+**Start with harmless content.** An extended TV is a desktop. It can show other content before the cover appears, during system transitions and after quitting. macOS may also send system audio to the TV independently of SomiCast. Check Sound settings. For sensitive presentations consider Control Center's own window sharing where supported.
 
-1. Double-click **SomiCast.app** in Finder, then click the AirPlay-style icon in your Mac’s menu bar.
-2. Click **Load sources** and grant screen recording access when prompted. Reopen SomiCast if macOS asks.
-3. Choose **Local preview** or a connected display under **Destination**. Pick a source and click **Start sharing**. To include sound, turn on **Share audio** before starting. To share a region, choose a display under **Regions** and drag over its thumbnail.
-4. Reopen the menu to **Pause**, **Resume**, **Switch source**, or **Stop**. Stop sharing before changing destinations.
+## Run the local build
 
-## Connect a TV
-
-1. Click **Connect TV…** in SomiCast. In **Displays** settings, use **Add Display (+)** to select your AirPlay TV. Set **Use as** to **Extended display** and keep your Mac as the main display.
-2. Reopen the SomiCast menu and choose the TV under **Destination**. Select what to share and click **Start sharing**.
-
-## FAQs
-
-**Why isn’t my TV listed?**  
-Check that the TV appears in **System Settings → Displays** as an extended secondary display, then reopen SomiCast or click its refresh button. If the TV is missing from Displays, try **Control Center → Screen Mirroring**, choose the TV, and select **Extend**.
-
-**Why can’t I see my windows?**  
-In **System Settings → Privacy & Security**, allow SomiCast under **Screen Recording** or **Screen & System Audio Recording**, depending on your macOS version. Reopen SomiCast and click **Load sources**. Restore minimized windows before selecting them.
-
-**Can I share one browser tab?**  
-Move the tab into its own browser window and select that window. SomiCast shares everything visible in the selected window. Display and region sharing can also include other windows and notifications.
-
-**Does SomiCast share sound?**  
-Yes. Turn on **Share audio** and choose the TV under **Audio output** for external sharing. If the TV is missing, check **Sound Settings…** to see whether macOS offers it as a sound output, then reopen SomiCast. You can turn off shared audio while presenting. Pause the session to enable audio or change its output, then resume.
-
-**What audio will others hear?**  
-Window sharing includes audio from its entire app, including other windows and tabs. Display and region sharing can include other apps and system sounds. The original audio continues playing through its macOS output. If that output is also the TV, you may hear both copies. Use separate outputs where macOS and the receiver support it.
-
-**Why is my TV black after I click Stop?**  
-SomiCast leaves a black cover to hide the extended desktop. Disconnect the TV through **Control Center → Screen Mirroring** before removing the cover or quitting. The desktop can be visible before sharing starts, during system transitions, or if the app quits unexpectedly.
-
-**Where are the quality settings and shortcuts?**  
-Click the gear in SomiCast. You can set video quality, pointer visibility, floating controls, launch at login, and keyboard shortcuts. When shortcuts are enabled, use your chosen modifiers with **P** to pause or resume, **S** to stop, or **K** to open or close the menu.
+Double-click **SomiCast.app** in the SomiCast folder in Finder.
+1. Click the AirPlay-style menu bar icon. There is no Dock window. Choose **Load sources** and grant macOS Screen & System Audio Recording access if prompted. The permission name varies by OS. Quit and reopen if required. The app uses this access to generate thumbnails and capture video.
+2. Leave **Local preview** selected. Select a window and click **Start sharing**. The menu bar icon changes during capture. The preview can be resized. Stop before changing destinations.
+3. Click **Connect TV…** next to **Destination** in SomiCast. In **System Settings → Displays**, use **Add Display (+)** to choose your AirPlay TV. Select the TV and set **Use as** to **Extended display**, keeping the Mac as the main display. Reopen SomiCast and choose the TV in **Destination**. If pairing from Displays is unavailable, use **Control Center → Screen Mirroring** and choose **Extend**.
+4. Choose a window, display or region. For a region, choose its source display and drag on the thumbnail. Display and region capture include other windows and notifications inside the area. For one browser tab, move it into a separate browser window.
+5. Open the menu while sharing to pause, resume, switch sources, or stop. Refresh renews thumbnails. Gear settings offer quality, cursor, launch at login, floating controls and shortcut presets. With shortcuts enabled, use the selected modifiers with P to pause or resume, S to stop and K to toggle the panel.
+6. Stop leaves a black cover on the external display. **Disconnect AirPlay through Control Center before dismissing the cover.** Dismissing it while still connected reveals the desktop. The app cannot prevent exposure on crash or forced termination.
 
 ## Develop in VS Code or Terminal
 
